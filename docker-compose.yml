@@ -1,0 +1,47 @@
+version: '3.8'
+
+services:
+  dca-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: dca-backtest
+    image: dca-backtest:latest
+    ports:
+      - "35000:35000"
+    environment:
+      - FLASK_ENV=production
+      - TZ=Asia/Shanghai
+    volumes:
+      # 开发时可以挂载代码目录实现热重载
+      # - ./dca.py:/app/dca.py
+      # - ./templates:/app/templates
+      # 持久化日志（可选）
+      - ./logs:/app/logs
+    restart: unless-stopped
+    networks:
+      - dca-network
+    healthcheck:
+      test: ["CMD", "python", "-c", "import requests; requests.get('http://localhost:35000', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    # 资源限制（可选）
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+
+networks:
+  dca-network:
+    driver: bridge
+
+# 如果需要数据持久化，可以添加 volumes
+volumes:
+  logs:
+    driver: local

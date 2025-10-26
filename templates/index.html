@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DCA 定投回测分析</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
+            background: linear-gradient(to bottom right, #f8fafc, #e2e8f0);
+            min-height: 100vh;
+            padding: 24px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .card {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+            padding: 32px;
+            margin-bottom: 24px;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 32px;
+        }
+
+        .header-icon {
+            font-size: 32px;
+        }
+
+        h1 {
+            color: #1e293b;
+            font-size: 2rem;
+            font-weight: 700;
+        }
+
+        h2 {
+            color: #334155;
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
+
+        h3 {
+            color: #1e293b;
+            font-size: 1.125rem;
+            font-weight: 700;
+            margin-bottom: 16px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 32px;
+        }
+
+        .form-section {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: #475569;
+            margin-bottom: 4px;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: all 0.2s;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .portfolio-item {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 12px;
+            align-items: flex-end;
+        }
+
+        .portfolio-item input {
+            flex: 1;
+        }
+
+        .portfolio-item input.weight-input {
+            flex: 0 0 100px;
+        }
+
+        .btn {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: #3b82f6;
+            color: white;
+            width: 100%;
+            padding: 12px;
+            font-size: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 24px;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: #2563eb;
+        }
+
+        .btn-primary:disabled {
+            background: #cbd5e1;
+            cursor: not-allowed;
+        }
+
+        .btn-add {
+            background: #dbeafe;
+            color: #1e40af;
+            margin-top: 8px;
+        }
+
+        .btn-add:hover {
+            background: #bfdbfe;
+        }
+
+        .btn-remove {
+            background: #fee2e2;
+            color: #991b1b;
+            flex-shrink: 0;
+        }
+
+        .btn-remove:hover {
+            background: #fecaca;
+        }
+
+        .btn-normalize {
+            background: #dcfce7;
+            color: #166534;
+            margin-top: 8px;
+            margin-left: 8px;
+        }
+
+        .btn-normalize:hover {
+            background: #bbf7d0;
+        }
+
+        .weight-total {
+            font-size: 0.875rem;
+            font-weight: 500;
+            margin-top: 8px;
+            padding: 8px;
+            border-radius: 6px;
+        }
+
+        .weight-total.ok {
+            color: #16a34a;
+            background: #dcfce7;
+        }
+
+        .weight-total.warning {
+            color: #ca8a04;
+            background: #fef3c7;
+        }
+
+        .info-box {
+            background: #dbeafe;
+            border: 1px solid #bfdbfe;
+            color: #1e40af;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            font-size: 0.875rem;
+        }
+
+        .error {
+            background: #fee2e2;
+            border: 1px solid #fecaca;
+            color: #991b1b;
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 16px;
+            display: none;
+        }
+
+        .error.show {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            display: none;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .loading-spinner {
+            border: 4px solid #e2e8f0;
+            border-top: 4px solid #3b82f6;
+            border-radius: 50%;
+            width: 48px;
+            height: 48px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 16px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .results-section {
+            display: none;
+        }
+
+        .results-section.show {
+            display: block;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 450px;
+            margin-bottom: 32px;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 16px;
+        }
+
+        .metric-card {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            padding: 24px;
+            border-top: 4px solid;
+        }
+
+        .metric-card.custom {
+            border-top-color: #3b82f6;
+        }
+
+        .metric-card.voo-dca {
+            border-top-color: #10b981;
+        }
+
+        .metric-card.qqqm-dca {
+            border-top-color: #8b5cf6;
+        }
+
+        .metric-card.voo-lump {
+            border-top-color: #06b6d4;
+        }
+
+        .metric-card.qqqm-lump {
+            border-top-color: #7c3aed;
+        }
+
+        .metric-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            font-size: 0.875rem;
+        }
+
+        .metric-item:not(:last-child) {
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .metric-label {
+            color: #64748b;
+            font-weight: 500;
+        }
+
+        .metric-value {
+            color: #1e293b;
+            font-weight: 600;
+        }
+
+        .metric-value.positive {
+            color: #16a34a;
+        }
+
+        .metric-value.negative {
+            color: #dc2626;
+        }
+
+        .metric-value.neutral {
+            color: #3b82f6;
+        }
+
+        .note-box {
+            background: #dbeafe;
+            border: 1px solid #bfdbfe;
+            border-radius: 8px;
+            padding: 16px;
+            margin-top: 24px;
+        }
+
+        .note-box strong {
+            color: #1e40af;
+            font-weight: 600;
+        }
+
+        .note-box ul {
+            margin-top: 12px;
+            margin-left: 20px;
+            color: #1e40af;
+            font-size: 0.875rem;
+        }
+
+        .note-box li {
+            margin-bottom: 4px;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <div class="header">
+                <span class="header-icon">📈</span>
+                <h1>DCA 定投回测分析</h1>
+            </div>
+
+            <div class="form-grid">
+                <!-- 左侧：投资组合配置 -->
+                <div class="form-section">
+                    <h2>投资组合配置</h2>
+
+                    <div class="info-box">
+                        添加您想要投资的股票代码和比例。权重会自动归一化,无需手动计算总和为100%。
+                    </div>
+
+                    <div id="portfolio-container">
+                        <div class="portfolio-item">
+                            <input type="text" class="ticker-input" placeholder="股票代码" value="VOO">
+                            <input type="number" class="weight-input" placeholder="权重%" min="0" step="1" value="40">
+                            <button class="btn btn-remove" onclick="removePortfolioItem(this)">删除</button>
+                        </div>
+                        <div class="portfolio-item">
+                            <input type="text" class="ticker-input" placeholder="股票代码" value="QQQM">
+                            <input type="number" class="weight-input" placeholder="权重%" min="0" step="1" value="30">
+                            <button class="btn btn-remove" onclick="removePortfolioItem(this)">删除</button>
+                        </div>
+                        <div class="portfolio-item">
+                            <input type="text" class="ticker-input" placeholder="股票代码" value="GLDM">
+                            <input type="number" class="weight-input" placeholder="权重%" min="0" step="1" value="10">
+                            <button class="btn btn-remove" onclick="removePortfolioItem(this)">删除</button>
+                        </div>
+                        <div class="portfolio-item">
+                            <input type="text" class="ticker-input" placeholder="股票代码" value="VXUS">
+                            <input type="number" class="weight-input" placeholder="权重%" min="0" step="1" value="20">
+                            <button class="btn btn-remove" onclick="removePortfolioItem(this)">删除</button>
+                        </div>
+                    </div>
+
+                    <div class="button-group">
+                        <button class="btn btn-add" onclick="addPortfolioItem()">➕ 添加股票</button>
+                        <button class="btn btn-normalize" onclick="normalizeWeights()">归一化权重</button>
+                    </div>
+
+                    <div id="weight-total" class="weight-total ok">
+                        权重总和: 100.0%
+                    </div>
+                </div>
+
+                <!-- 右侧：回测参数 -->
+                <div class="form-section">
+                    <h2>回测参数</h2>
+
+                    <div class="form-group">
+                        <label for="monthly_amount">每月定投金额 (USD)</label>
+                        <input type="number" id="monthly_amount" min="100" step="100" value="1000">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="years">回测年限</label>
+                        <input type="number" id="years" min="1" max="20" value="5">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="frequency">定投频率</label>
+                        <select id="frequency">
+                            <option value="daily">每日</option>
+                            <option value="weekly">每周</option>
+                            <option value="bi-weekly">双周</option>
+                            <option value="monthly" selected>每月</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="rebalance">再平衡频率</label>
+                        <select id="rebalance">
+                            <option value="none">不再平衡</option>
+                            <option value="quarterly">季度</option>
+                            <option value="annually" selected>年度</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="fee">每笔交易手续费 (USD)</label>
+                        <input type="number" id="fee" min="0" step="0.01" value="0.35">
+                    </div>
+                </div>
+            </div>
+
+            <div class="error" id="error">
+                <span>⚠️</span>
+                <span id="error-text"></span>
+            </div>
+
+            <button class="btn btn-primary" onclick="runBacktest()">
+                <span>🧮</span>
+                <span id="btn-text">开始回测</span>
+            </button>
+        </div>
+
+        <div class="loading" id="loading">
+            <div class="loading-spinner"></div>
+            <p>正在运行回测,请稍候...</p>
+        </div>
+
+        <div class="results-section" id="results">
+            <div class="card">
+                <h2>投资价值对比</h2>
+                <div id="backtest-info" style="background: #f1f5f9; padding: 12px; border-radius: 8px; margin-bottom: 16px; font-size: 0.875rem; color: #475569;"></div>
+                <div class="chart-container">
+                    <canvas id="performanceChart"></canvas>
+                </div>
+            </div>
+
+            <div class="metrics-grid" id="metrics-grid"></div>
+
+            <div class="note-box">
+                <strong>说明:</strong>
+                <ul>
+                    <li><strong>DCA策略</strong>: 按设定频率分批买入,总投资额 = 月投资额 × 12 × 年数</li>
+                    <li><strong>一次性买入</strong>: 在期初一次性投入全部资金(金额同DCA总额),持有到期末</li>
+                    <li><strong>股息再投资</strong>: 股息在派发后的下一个定投日(或下个月首个交易日)自动再投资,按组合权重分配</li>
+                    <li><strong>手续费</strong>: DCA每次投资都产生手续费,一次性买入仅在期初产生一次手续费,股息再投资也会产生手续费</li>
+                    <li id="data-note" style="display: none; color: #ca8a04;"><strong>注意</strong>: 某些股票的历史数据有限,回测期间已自动调整</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let chart = null;
+
+        function updateWeightTotal() {
+            const items = document.querySelectorAll('.portfolio-item');
+            let total = 0;
+            items.forEach(item => {
+                const weight = parseFloat(item.querySelector('.weight-input').value) || 0;
+                total += weight;
+            });
+
+            const totalEl = document.getElementById('weight-total');
+            totalEl.textContent = `权重总和: ${total.toFixed(1)}%`;
+            totalEl.className = 'weight-total ' + (Math.abs(total - 100) < 0.1 ? 'ok' : 'warning');
+        }
+
+        function addPortfolioItem() {
+            const container = document.getElementById('portfolio-container');
+            const item = document.createElement('div');
+            item.className = 'portfolio-item';
+            item.innerHTML = `
+                <input type="text" class="ticker-input" placeholder="股票代码">
+                <input type="number" class="weight-input" placeholder="权重%" min="0" step="1" value="0" oninput="updateWeightTotal()">
+                <button class="btn btn-remove" onclick="removePortfolioItem(this)">删除</button>
+            `;
+            container.appendChild(item);
+            updateWeightTotal();
+        }
+
+        function removePortfolioItem(btn) {
+            const container = document.getElementById('portfolio-container');
+            if (container.children.length > 1) {
+                btn.parentElement.remove();
+                updateWeightTotal();
+            } else {
+                alert('至少需要保留一个股票!');
+            }
+        }
+
+        function normalizeWeights() {
+            const items = document.querySelectorAll('.portfolio-item');
+            let total = 0;
+            const weights = [];
+
+            items.forEach(item => {
+                const weight = parseFloat(item.querySelector('.weight-input').value) || 0;
+                weights.push(weight);
+                total += weight;
+            });
+
+            if (total === 0) {
+                alert('权重总和不能为0!');
+                return;
+            }
+
+            items.forEach((item, index) => {
+                const normalized = Math.round((weights[index] / total) * 1000) / 10;
+                item.querySelector('.weight-input').value = normalized;
+            });
+
+            updateWeightTotal();
+        }
+
+        function getPortfolioData() {
+            const items = document.querySelectorAll('.portfolio-item');
+            const portfolio = [];
+            items.forEach(item => {
+                const ticker = item.querySelector('.ticker-input').value.trim().toUpperCase();
+                const weight = parseFloat(item.querySelector('.weight-input').value);
+                if (ticker && weight > 0) {
+                    portfolio.push({ ticker, weight });
+                }
+            });
+            return portfolio;
+        }
+
+        async function runBacktest() {
+            const portfolio = getPortfolioData();
+
+            if (portfolio.length === 0) {
+                showError('请至少添加一个有效的股票!');
+                return;
+            }
+
+            const data = {
+                years: parseInt(document.getElementById('years').value),
+                monthly_amount: parseFloat(document.getElementById('monthly_amount').value),
+                frequency: document.getElementById('frequency').value,
+                rebalance: document.getElementById('rebalance').value,
+                fee: parseFloat(document.getElementById('fee').value),
+                portfolio: portfolio
+            };
+
+            // 显示加载状态
+            document.getElementById('loading').classList.add('show');
+            document.getElementById('error').classList.remove('show');
+            document.getElementById('results').classList.remove('show');
+            document.getElementById('btn-text').textContent = '计算中...';
+            document.querySelector('.btn-primary').disabled = true;
+
+            try {
+                const response = await fetch('/backtest', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    displayResults(result);
+                } else {
+                    throw new Error(result.error || '回测失败');
+                }
+            } catch (error) {
+                showError(error.message);
+            } finally {
+                document.getElementById('loading').classList.remove('show');
+                document.getElementById('btn-text').textContent = '开始回测';
+                document.querySelector('.btn-primary').disabled = false;
+            }
+        }
+
+        function showError(message) {
+            document.getElementById('error-text').textContent = message;
+            document.getElementById('error').classList.add('show');
+        }
+
+        function displayResults(result) {
+            const { results, chart_data, params } = result;
+
+            // 显示回测信息
+            const infoDiv = document.getElementById('backtest-info');
+            let infoText = `回测期间: ${params.start_date} 至 ${params.end_date} (${params.actual_years} 年)`;
+            if (params.requested_years !== params.actual_years) {
+                infoText += ` <span style="color: #ca8a04;">⚠️ 原计划 ${params.requested_years} 年,因数据可用性已调整</span>`;
+                document.getElementById('data-note').style.display = 'list-item';
+            }
+            infoText += ` | 定投频率: ${params.frequency} | 一次性投入总额: $${params.lump_sum_amount.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
+            infoDiv.innerHTML = infoText;
+
+            // 更新图表
+            updateChart(chart_data);
+
+            // 更新指标卡片
+            const metricsGrid = document.getElementById('metrics-grid');
+            metricsGrid.innerHTML = '';
+
+            const strategies = [
+                { key: 'custom_portfolio', title: '投资组合(DCA)', class: 'custom' },
+                { key: 'voo_dca', title: 'VOO(DCA)', class: 'voo-dca' },
+                { key: 'qqqm_dca', title: 'QQQM(DCA)', class: 'qqqm-dca' },
+                { key: 'voo_lump_sum', title: 'VOO(一次性)', class: 'voo-lump' },
+                { key: 'qqqm_lump_sum', title: 'QQQM(一次性)', class: 'qqqm-lump' }
+            ];
+
+            strategies.forEach(strategy => {
+                if (results[strategy.key]) {
+                    const card = createMetricCard(strategy.title, results[strategy.key], strategy.class);
+                    metricsGrid.appendChild(card);
+                }
+            });
+
+            // 显示结果区域
+            document.getElementById('results').classList.add('show');
+            document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function createMetricCard(title, metrics, className) {
+            const card = document.createElement('div');
+            card.className = `card metric-card ${className}`;
+
+            let html = `<h3>${title}</h3>`;
+
+            const metricConfig = {
+                'total_return': { label: '总收益率', type: 'percentage' },
+                'cagr': { label: '年化收益率', type: 'percentage' },
+                'max_drawdown': { label: '最大回撤', type: 'negative' },
+                'final_value': { label: '最终价值', type: 'neutral' },
+                'total_invested': { label: '总投入', type: 'neutral' },
+                'total_dividends': { label: '累计股息', type: 'positive' },
+                'total_fees': { label: '总手续费', type: 'neutral' },
+                'dd_peak_date': { label: '最大回撤峰值', type: 'date' },
+                'dd_trough_date': { label: '最大回撤谷值', type: 'date' },
+                'recovery_days': { label: '恢复天数', type: 'neutral' }
+            };
+
+            for (const [key, value] of Object.entries(metrics)) {
+                const config = metricConfig[key];
+                if (!config) continue;
+
+                const displayValue = value === null ? 'N/A' : value;
+                let valueClass = 'metric-value';
+
+                if (config.type === 'percentage') {
+                    const numValue = parseFloat(value);
+                    valueClass += numValue >= 0 ? ' positive' : ' negative';
+                } else if (config.type === 'negative') {
+                    valueClass += ' negative';
+                } else if (config.type === 'positive') {
+                    valueClass += ' positive';
+                } else if (config.type === 'neutral') {
+                    valueClass += ' neutral';
+                }
+
+                html += `
+                    <div class="metric-item">
+                        <span class="metric-label">${config.label}</span>
+                        <span class="${valueClass}">${displayValue}</span>
+                    </div>
+                `;
+            }
+
+            card.innerHTML = html;
+            return card;
+        }
+
+        function updateChart(chartData) {
+            const ctx = document.getElementById('performanceChart').getContext('2d');
+
+            if (chart) {
+                chart.destroy();
+            }
+
+            const datasets = [];
+            const colors = {
+                'custom_portfolio': { border: '#2563eb', bg: 'rgba(37, 99, 235, 0.05)' },
+                'voo_dca': { border: '#059669', bg: 'rgba(5, 150, 105, 0.05)' },
+                'qqqm_dca': { border: '#dc2626', bg: 'rgba(220, 38, 38, 0.05)' },
+                'voo_lump_sum': { border: '#ea580c', bg: 'rgba(234, 88, 12, 0.05)' },
+                'qqqm_lump_sum': { border: '#9333ea', bg: 'rgba(147, 51, 234, 0.05)' }
+            };
+
+            const labels = {
+                'custom_portfolio': '投资组合(DCA)',
+                'voo_dca': 'VOO(DCA)',
+                'qqqm_dca': 'QQQM(DCA)',
+                'voo_lump_sum': 'VOO(一次性)',
+                'qqqm_lump_sum': 'QQQM(一次性)'
+            };
+
+            for (const [key, data] of Object.entries(chartData)) {
+                datasets.push({
+                    label: labels[key],
+                    data: data.dates.map((date, i) => ({ x: date, y: data.values[i] })),
+                    borderColor: colors[key].border,
+                    backgroundColor: colors[key].bg,
+                    borderWidth: key === 'custom_portfolio' ? 3 : 2.5,
+                    fill: false,
+                    tension: 0.1,
+                    pointRadius: 0,
+                    pointHoverRadius: 4
+                });
+            }
+
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: { datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            labels: {
+                                usePointStyle: true,
+                                padding: 15,
+                                font: { size: 12, weight: '500' }
+                            }
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                            titleColor: '#1e293b',
+                            bodyColor: '#475569',
+                            borderColor: '#e2e8f0',
+                            borderWidth: 1,
+                            padding: 12,
+                            displayColors: true,
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    label += '$' + context.parsed.y.toLocaleString('en-US', {
+                                        minimumFractionDigits: 2,
+                                        maximumFractionDigits: 2
+                                    });
+                                    return label;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            type: 'time',
+                            time: {
+                                unit: 'month',
+                                displayFormats: {
+                                    month: 'MMM yyyy'
+                                }
+                            },
+                            title: {
+                                display: true,
+                                text: '日期',
+                                font: { size: 12, weight: '500' },
+                                color: '#64748b'
+                            },
+                            grid: {
+                                color: '#f1f5f9'
+                            },
+                            ticks: {
+                                color: '#64748b',
+                                font: { size: 11 }
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: '投资价值 ($)',
+                                font: { size: 12, weight: '500' },
+                                color: '#64748b'
+                            },
+                            grid: {
+                                color: '#f1f5f9'
+                            },
+                            ticks: {
+                                color: '#64748b',
+                                font: { size: 11 },
+                                callback: function(value) {
+                                    return '$' + value.toLocaleString('en-US');
+                                }
+                            }
+                        }
+                    },
+                    interaction: {
+                        mode: 'nearest',
+                        axis: 'x',
+                        intersect: false
+                    }
+                }
+            });
+        }
+
+        // 监听权重变化
+        document.addEventListener('input', function(e) {
+            if (e.target.classList.contains('weight-input')) {
+                updateWeightTotal();
+            }
+        });
+
+        // 初始化权重总和
+        updateWeightTotal();
+    </script>
+</body>
+</html>
